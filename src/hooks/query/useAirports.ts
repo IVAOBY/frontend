@@ -6,9 +6,9 @@ import {
 const STALE_TIME = 60 * 60 * 1000;
 const GC_TIME = 6 * 60 * 60 * 1000;
 
-export const useAirports = () => {
+export const useAirports = (enabled = true) => {
   return useAirportsGetAllAirports({
-    query: { staleTime: STALE_TIME, gcTime: GC_TIME },
+    query: { enabled, staleTime: STALE_TIME, gcTime: GC_TIME },
   });
 };
 

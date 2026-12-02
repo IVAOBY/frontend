@@ -255,6 +255,13 @@ const ruTranslations: { translations: Translations } = {
         sceneries: 'Сценарии',
         weather: {
           unavailable: 'Данные недоступны',
+          nearest: 'Ближайшая станция {{icao}} ({{distance}} NM)',
+          nearestDistance: 'Ближайшая станция ({{distance}} NM)',
+          loading: 'Загрузка METAR...',
+          loadingNearest: 'Поиск ближайшей станции',
+          metarUnavailable: 'METAR недоступен',
+          noReport: 'Нет сводки погоды',
+          noWind: 'Нет данных о ветре',
         },
       },
     },
