@@ -39,3 +39,5 @@ package-lock.json
 # локальный кэш состояния установки yarn (перезаписывается на каждой машине)
 .yarn/install-state.gz
 .vite/
+/figma-uikit/
+

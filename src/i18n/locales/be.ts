@@ -255,6 +255,13 @@ const beTranslations: { translations: Translations } = {
         sceneries: 'Сцэнарыі',
         weather: {
           unavailable: 'Дадзеныя недаступныя',
+          nearest: 'Бліжэйшая станцыя {{icao}} ({{distance}} NM)',
+          nearestDistance: 'Бліжэйшая станцыя ({{distance}} NM)',
+          loading: 'Загрузка METAR...',
+          loadingNearest: 'Пошук бліжэйшай станцыі',
+          metarUnavailable: 'METAR недаступны',
+          noReport: 'Няма зводкі надвор’я',
+          noWind: 'Няма дадзеных пра вецер',
         },
       },
     },

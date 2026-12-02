@@ -256,6 +256,13 @@ const enTranslations: { translations: Translations } = {
         sceneries: 'Sceneries',
         weather: {
           unavailable: 'Data unavailable',
+          nearest: 'Nearest station {{icao}} ({{distance}} NM)',
+          nearestDistance: 'Nearest station ({{distance}} NM)',
+          loading: 'Loading METAR...',
+          loadingNearest: 'Fetching nearest station',
+          metarUnavailable: 'METAR unavailable',
+          noReport: 'No current weather report',
+          noWind: 'No wind data',
         },
       },
     },
