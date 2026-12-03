@@ -19,17 +19,11 @@ import compassSvg from '../../assets/icons/metar/compass.svg';
 import { parseMetar } from '../../utils/metarParser';
 import { getSunInfo } from '../../utils/sunTimes';
 
-const WEATHER_ICON_MODULES = import.meta.glob<string>(
-  '../../assets/icons/weather/*.svg',
-  { import: 'default', eager: true },
-);
+const WEATHER_ICON_CDN_BASE = 'https://cdn.by.ivao.aero/images/weather';
+const FALLBACK_WEATHER_ICON_SRC = `${WEATHER_ICON_CDN_BASE}/not-available.svg`;
 
 function getWeatherIconSrc(key: WeatherIconKey): string {
-  return (
-    WEATHER_ICON_MODULES[`../../assets/icons/weather/${key}.svg`] ??
-    WEATHER_ICON_MODULES['../../assets/icons/weather/not-available.svg'] ??
-    ''
-  );
+  return `${WEATHER_ICON_CDN_BASE}/${key}.svg`;
 }
 
 const CATEGORY_COLORS: Record<FlightCategory, string> = {
@@ -438,6 +432,11 @@ export function MetarWidget({
                   src={weatherIconSrc}
                   alt={parsed.flightCategory}
                   className="size-16 shrink-0 sm:size-[70px]"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_WEATHER_ICON_SRC) {
+                      e.currentTarget.src = FALLBACK_WEATHER_ICON_SRC;
+                    }
+                  }}
                 />
                 <span className="text-3xl font-light sm:text-[34px]">
                   {parsed.temperatureC !== null
