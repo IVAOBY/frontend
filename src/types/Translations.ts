@@ -247,6 +247,14 @@ export interface Translations {
       sceneries: string;
       weather: {
         unavailable: string;
+        nearest: string;
+        nearestDistance: string;
+        loading: string;
+        loadingNearest: string;
+        metarUnavailable: string;
+        noReport: string;
+        noWind: string;
+        suggestedRwy: string;
       };
     };
   };
