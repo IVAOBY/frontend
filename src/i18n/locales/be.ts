@@ -262,6 +262,7 @@ const beTranslations: { translations: Translations } = {
           metarUnavailable: 'METAR недаступны',
           noReport: 'Няма зводкі надвор’я',
           noWind: 'Няма дадзеных пра вецер',
+          suggestedRwy: 'Рэкамендаваная ВПП {{runways}}',
         },
       },
     },

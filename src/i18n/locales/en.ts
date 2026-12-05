@@ -263,6 +263,7 @@ const enTranslations: { translations: Translations } = {
           metarUnavailable: 'METAR unavailable',
           noReport: 'No current weather report',
           noWind: 'No wind data',
+          suggestedRwy: 'Suggested RWY {{runways}}',
         },
       },
     },

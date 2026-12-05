@@ -131,9 +131,16 @@ function formatCloudsLabel(
 ): string {
   if (cavok || hasNoSignificantCloud || clouds.length === 0) return 'None';
 
-  const ceiling = clouds.find(
-    (c) => c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV',
+  const ceilingWithAlt = clouds.find(
+    (c) =>
+      (c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') &&
+      c.altitudeFt !== null,
   );
+  const ceiling =
+    ceilingWithAlt ??
+    clouds.find(
+      (c) => c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV',
+    );
   const target = ceiling ?? clouds[0];
   if (target.altitudeFt === null) return target.cover;
   return `${target.cover} ${target.altitudeFt} ft`;
@@ -248,7 +255,7 @@ export function parseMetar(rawMetar: string, isDay: boolean): ParsedMetar {
   const qnhRegex = /^Q(\d{4})$/;
   const altimeterRegex = /^A(\d{4})$/;
   const wxRegex =
-    /^[-+]?(?:VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+$/;
+    /^[-+]?(?:VC)?(?:TS|(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+)$/;
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];

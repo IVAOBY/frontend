@@ -3,20 +3,23 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { IconMoon, IconSun } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
-import type {
-  AirportRunwaysEntity,
-  AirportsEntity,
-  IvaoMetar,
-} from '../../api/model';
+import type { AirportsEntity, IvaoMetar } from '../../api/model';
 import type {
   ConditionLevel,
   FlightCategory,
   WeatherIconKey,
 } from '../../utils/metarParser';
+import type { RunwayStrip } from '../../utils/runwayGeometry';
 
 import compassArrowSvg from '../../assets/icons/metar/compass-arrow.svg';
 import compassSvg from '../../assets/icons/metar/compass.svg';
 import { parseMetar } from '../../utils/metarParser';
+import {
+  findActiveRunwayEnds,
+  getArcPath,
+  groupRunwaysIntoStrips,
+  toMagnetic,
+} from '../../utils/runwayGeometry';
 import { getSunInfo } from '../../utils/sunTimes';
 
 const WEATHER_ICON_CDN_BASE = 'https://cdn.by.ivao.aero/images/weather';
@@ -41,182 +44,6 @@ const LEVEL_COLORS: Record<ConditionLevel, string> = {
 };
 
 const THRESHOLD_STRIPE_X = [140.37, 143.74, 147.11, 150.49, 153.86, 157.23];
-
-interface RunwayStrip {
-  key: string;
-  primaryLabel: string;
-  reciprocalLabel: string;
-  rotationDeg: number;
-}
-
-function parseRunwayCode(designation: string): {
-  num: number;
-  side: string;
-} | null {
-  const match = designation.trim().match(/^(\d{2})([LCR]?)$/);
-  if (!match) return null;
-  return {
-    num: Number.parseInt(match[1], 10),
-    side: match[2],
-  };
-}
-
-function areReciprocal(
-  a: AirportRunwaysEntity,
-  b: AirportRunwaysEntity,
-): boolean {
-  const codeA = parseRunwayCode(a.designation);
-  const codeB = parseRunwayCode(b.designation);
-  if (codeA && codeB && Math.abs(codeA.num - codeB.num) === 18) {
-    if (!codeA.side && !codeB.side) return true;
-    if (codeA.side === 'C' && codeB.side === 'C') return true;
-    if (
-      (codeA.side === 'L' && codeB.side === 'R') ||
-      (codeA.side === 'R' && codeB.side === 'L')
-    ) {
-      return true;
-    }
-  }
-
-  const diff = Math.abs(((a.heading - b.heading + 540) % 360) - 180);
-  return diff <= 20;
-}
-
-function getEffectiveHeading(end: AirportRunwaysEntity): number {
-  const code = parseRunwayCode(end.designation);
-  if (code) {
-    const approx = code.num * 10;
-    const delta = Math.abs(((end.heading - approx + 540) % 360) - 180);
-    // Fallback for malformed heading in mock/seed data (e.g. 23 instead of 230)
-    if (delta > 45) return approx % 360;
-  }
-  return end.heading % 360;
-}
-
-function groupRunwaysIntoStrips(
-  runways: AirportRunwaysEntity[] = [],
-): RunwayStrip[] {
-  const used = new Set<number>();
-  const strips: RunwayStrip[] = [];
-
-  for (let i = 0; i < runways.length; i++) {
-    if (used.has(i)) continue;
-    used.add(i);
-    const first = runways[i];
-    let partnerIdx = -1;
-
-    for (let j = i + 1; j < runways.length; j++) {
-      if (!used.has(j) && areReciprocal(first, runways[j])) {
-        partnerIdx = j;
-        break;
-      }
-    }
-
-    const second = partnerIdx >= 0 ? runways[partnerIdx] : undefined;
-    if (partnerIdx >= 0) used.add(partnerIdx);
-
-    const hFirst = getEffectiveHeading(first);
-    const hSecond = second ? getEffectiveHeading(second) : null;
-
-    // Orient strip with the <= 180° end as primary so runway labels stay upright-friendly
-    let primaryEnd = first;
-    let reciprocalEnd = second;
-    let rotationDeg = hFirst;
-
-    if (second && hSecond !== null) {
-      const codeFirst = parseRunwayCode(first.designation);
-      const codeSecond = parseRunwayCode(second.designation);
-      const preferSecond =
-        codeFirst && codeSecond
-          ? codeSecond.num < codeFirst.num
-          : hSecond < hFirst;
-
-      if (preferSecond) {
-        primaryEnd = second;
-        reciprocalEnd = first;
-        rotationDeg = hSecond;
-      }
-    } else if (hFirst > 180) {
-      rotationDeg = (hFirst - 180 + 360) % 360;
-    }
-
-    // Collapse parallel runways (same orientation within 10°) into a single centered strip
-    const axis = rotationDeg % 180;
-    const existingParallel = strips.find((s) => {
-      const diff = Math.abs((s.rotationDeg % 180) - axis);
-      return Math.min(diff, 180 - diff) <= 10;
-    });
-
-    if (existingParallel) {
-      existingParallel.primaryLabel = existingParallel.primaryLabel.replace(
-        /[LRC]$/,
-        '',
-      );
-      existingParallel.reciprocalLabel =
-        existingParallel.reciprocalLabel.replace(/[LRC]$/, '');
-      continue;
-    }
-
-    strips.push({
-      key: `${primaryEnd.id}-${reciprocalEnd?.id ?? 'single'}`,
-      primaryLabel: primaryEnd.designation.trim(),
-      reciprocalLabel: reciprocalEnd?.designation.trim() ?? '',
-      rotationDeg,
-    });
-  }
-
-  return strips;
-}
-
-function findActiveRunwayEnds(
-  runways: AirportRunwaysEntity[] = [],
-  windDirection: number | null,
-): Set<string> {
-  const active = new Set<string>();
-  if (windDirection === null || runways.length === 0) return active;
-
-  let bestScore = -Infinity;
-  const scored = runways.map((rwy) => {
-    const hdg = getEffectiveHeading(rwy);
-    const score = Math.cos(((windDirection - hdg) * Math.PI) / 180);
-    if (score > bestScore) bestScore = score;
-    return { designation: rwy.designation.trim(), score };
-  });
-
-  if (bestScore <= 0.05) return active;
-
-  for (const item of scored) {
-    // Include parallel runways sharing the best headwind direction
-    if (bestScore - item.score < 0.05) {
-      active.add(item.designation);
-    }
-  }
-
-  return active;
-}
-
-function toMagnetic(trueDeg: number, magneticDeg: number): number {
-  return (trueDeg - magneticDeg + 360) % 360;
-}
-
-function getArcPath(
-  cx: number,
-  cy: number,
-  r: number,
-  fromDeg: number,
-  toDeg: number,
-): string {
-  const span = (toDeg - fromDeg + 360) % 360;
-  if (span === 0) return '';
-  const startRad = ((fromDeg - 90) * Math.PI) / 180;
-  const endRad = ((toDeg - 90) * Math.PI) / 180;
-  const x1 = cx + r * Math.cos(startRad);
-  const y1 = cy + r * Math.sin(startRad);
-  const x2 = cx + r * Math.cos(endRad);
-  const y2 = cy + r * Math.sin(endRad);
-  const largeArc = span > 180 ? 1 : 0;
-  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-}
 
 interface RunwayLayerProps {
   strip: RunwayStrip;
@@ -314,14 +141,16 @@ export interface NearestStationInfo {
 
 interface MetarWidgetProps {
   airport: AirportsEntity;
-  metarOverride?: IvaoMetar;
+  metar?: IvaoMetar;
+  usingNearest?: boolean;
   nearestStation?: NearestStationInfo;
   isLoadingNearest?: boolean;
 }
 
 export function MetarWidget({
   airport,
-  metarOverride,
+  metar,
+  usingNearest = false,
   nearestStation,
   isLoadingNearest = false,
 }: MetarWidgetProps) {
@@ -349,10 +178,8 @@ export function MetarWidget({
     [airport.latitude, airport.longitude, minuteTick],
   );
 
-  const hasOwnMetar = Boolean(airport.metar?.metar);
-  const rawMetar = airport.metar?.metar ?? metarOverride?.metar;
-  const usingNearest =
-    !hasOwnMetar && Boolean(metarOverride?.metar && nearestStation);
+  const rawMetar = metar?.metar || '';
+  const showNearestHeader = Boolean(usingNearest && rawMetar && nearestStation);
 
   const parsed = useMemo(() => {
     if (!rawMetar) return null;
@@ -403,11 +230,11 @@ export function MetarWidget({
         <div className="min-w-0">
           <h3 className="truncate text-lg font-medium tracking-tight text-white sm:text-xl">
             METAR{' '}
-            {usingNearest && nearestStation
+            {showNearestHeader && nearestStation
               ? nearestStation.name
               : airport.name}
           </h3>
-          {usingNearest && nearestStation && (
+          {showNearestHeader && nearestStation && (
             <p className="text-xs font-light text-white/75">
               {t('airports.current.weather.nearestDistance', {
                 distance: nearestStation.distanceNm,
@@ -417,7 +244,9 @@ export function MetarWidget({
         </div>
         {activeRunwayList.length > 0 && (
           <span className="shrink-0 rounded-full border border-white/25 bg-white/10 px-3 py-0.5 text-xs font-semibold tracking-wide text-white">
-            Suggested RWY {activeRunwayList.join(' / ')}
+            {t('airports.current.weather.suggestedRwy', {
+              runways: activeRunwayList.join(' / '),
+            })}
           </span>
         )}
       </div>

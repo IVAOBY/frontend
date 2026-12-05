@@ -254,6 +254,7 @@ export interface Translations {
         metarUnavailable: string;
         noReport: string;
         noWind: string;
+        suggestedRwy: string;
       };
     };
   };

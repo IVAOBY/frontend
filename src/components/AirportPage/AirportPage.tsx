@@ -13,6 +13,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
+import type { IvaoMetar } from '../../api/model';
+
 import metaricon from '../../assets/icons/metar.svg';
 import { useAirportById, useAirports } from '../../hooks/query/useAirports';
 import i18n from '../../i18n/i18n';
@@ -22,6 +24,16 @@ import { Loader } from '../Loader';
 import { Notification } from '../Notification/Notification';
 import { Tooltip } from '../Tooltip';
 import { MetarWidget } from './MetarWidget';
+
+const METAR_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+
+function isFreshMetar(metar?: IvaoMetar): boolean {
+  if (!metar?.metar) return false;
+  if (!metar.updatedAt) return true;
+  const updatedMs = Date.parse(metar.updatedAt);
+  if (Number.isNaN(updatedMs)) return true;
+  return Date.now() - updatedMs <= METAR_MAX_AGE_MS;
+}
 
 function distanceNm(
   lat1: number,
@@ -77,11 +89,11 @@ export function AirportPage() {
   const { t } = useTranslation();
   const { icao } = useParams();
 
-  const [stationIndex, setStationIndex] = useState(0);
-
-  useEffect(() => {
-    setStationIndex(0);
-  }, [icao]);
+  const [stationCursor, setStationCursor] = useState<{
+    icao: string | undefined;
+    index: number;
+  }>({ icao, index: 0 });
+  const stationIndex = stationCursor.icao === icao ? stationCursor.index : 0;
 
   const { data, error, isError, isLoading } = useAirportById(icao);
 
@@ -92,9 +104,18 @@ export function AirportPage() {
     [data, icao],
   );
 
-  const needsNearestWeather = Boolean(
-    airport && (!airport.metar?.metar || !airport.taf?.taf),
+  // International (type 1) airports keep their own METAR even when older than 72h;
+  // other airfields accept own METARs up to 72h old before falling back.
+  const hasOwnMetar = Boolean(
+    airport &&
+      (airport.airportTypeId === 1
+        ? airport.metar?.metar
+        : isFreshMetar(airport.metar)),
   );
+  const hasOwnTaf = Boolean(airport?.taf?.taf);
+  const missingMetar = Boolean(airport && !hasOwnMetar);
+  const missingTaf = Boolean(airport && !hasOwnTaf);
+  const needsNearestWeather = missingMetar || missingTaf;
 
   const { data: allAirports, isLoading: isAllAirportsLoading } =
     useAirports(needsNearestWeather);
@@ -130,6 +151,7 @@ export function AirportPage() {
     data: nearestAirportData,
     isLoading: isNearestAirportLoading,
     isFetched: isNearestAirportFetched,
+    isError: isNearestAirportError,
   } = useAirportById(nearestStation?.icao);
 
   const nearestAirport = useMemo(
@@ -140,21 +162,30 @@ export function AirportPage() {
     [nearestAirportData, nearestStation?.icao],
   );
 
+  const hasUsableNearestMetar = isFreshMetar(nearestAirport?.metar);
+  const hasUsableNearestTaf = Boolean(nearestAirport?.taf?.taf);
+  const foundNeededWeather =
+    (missingMetar && hasUsableNearestMetar) ||
+    (missingTaf && hasUsableNearestTaf);
+
   const shouldTryNextStation = Boolean(
     needsNearestWeather &&
       nearestStation &&
       isNearestAirportFetched &&
       !isNearestAirportLoading &&
-      !nearestAirport?.metar?.metar &&
-      !nearestAirport?.taf?.taf &&
+      !isNearestAirportError &&
+      !foundNeededWeather &&
       stationIndex + 1 < nearestCandidates.length,
   );
 
   useEffect(() => {
     if (shouldTryNextStation) {
-      setStationIndex((idx) => idx + 1);
+      setStationCursor((prev) => ({
+        icao,
+        index: (prev.icao === icao ? prev.index : 0) + 1,
+      }));
     }
-  }, [shouldTryNextStation]);
+  }, [shouldTryNextStation, icao]);
 
   const isLoadingNearest =
     needsNearestWeather &&
@@ -166,18 +197,21 @@ export function AirportPage() {
     }
   }, []);
 
-  const effectiveMetar = airport?.metar?.metar
-    ? airport.metar
-    : nearestAirport?.metar;
+  const effectiveMetar = hasOwnMetar
+    ? airport?.metar
+    : hasUsableNearestMetar
+      ? nearestAirport?.metar
+      : undefined;
   const usingNearestMetar = Boolean(
-    airport &&
-      !airport.metar?.metar &&
-      nearestAirport?.metar?.metar &&
-      nearestStation,
+    missingMetar && hasUsableNearestMetar && nearestStation,
   );
-  const effectiveTaf = airport?.taf?.taf ? airport.taf : nearestAirport?.taf;
+  const effectiveTaf = hasOwnTaf
+    ? airport?.taf
+    : hasUsableNearestTaf
+      ? nearestAirport?.taf
+      : undefined;
   const usingNearestTaf = Boolean(
-    airport && !airport.taf?.taf && nearestAirport?.taf?.taf && nearestStation,
+    missingTaf && hasUsableNearestTaf && nearestStation,
   );
 
   return (
@@ -332,9 +366,10 @@ export function AirportPage() {
               </div>
               <MetarWidget
                 airport={airport}
-                metarOverride={nearestAirport?.metar}
-                nearestStation={nearestStation}
-                isLoadingNearest={isLoadingNearest}
+                metar={effectiveMetar}
+                usingNearest={usingNearestMetar}
+                nearestStation={usingNearestMetar ? nearestStation : undefined}
+                isLoadingNearest={missingMetar && isLoadingNearest}
               />
             </div>
             <div className="mt-5 flex flex-col gap-5 sm:flex-row">

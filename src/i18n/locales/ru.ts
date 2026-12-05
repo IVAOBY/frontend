@@ -262,6 +262,7 @@ const ruTranslations: { translations: Translations } = {
           metarUnavailable: 'METAR недоступен',
           noReport: 'Нет сводки погоды',
           noWind: 'Нет данных о ветре',
+          suggestedRwy: 'Рекомендуемая ВПП {{runways}}',
         },
       },
     },
