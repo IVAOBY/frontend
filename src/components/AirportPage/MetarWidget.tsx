@@ -179,12 +179,13 @@ export function MetarWidget({
   );
 
   const rawMetar = metar?.metar || '';
-  const showNearestHeader = Boolean(usingNearest && rawMetar && nearestStation);
 
   const parsed = useMemo(() => {
     if (!rawMetar) return null;
     return parseMetar(rawMetar, sunInfo.isDay);
   }, [rawMetar, sunInfo.isDay]);
+
+  const showNearestHeader = Boolean(usingNearest && parsed && nearestStation);
 
   const magneticVariation = airport.magnetic ?? 0;
   const windDirectionMag =

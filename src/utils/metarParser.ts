@@ -224,8 +224,43 @@ function selectWeatherIcon(
   return isDay ? 'overcast-day' : 'overcast-night';
 }
 
-export function parseMetar(rawMetar: string, isDay: boolean): ParsedMetar {
-  const cleaned = rawMetar.slice(0, 512).trim().replace(/\s+/g, ' ');
+function normalizeWeatherReport(raw: string): string {
+  return raw
+    .slice(0, 512)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*=+$/, '')
+    .trim();
+}
+
+export function isNilWeatherReport(raw?: string | null): boolean {
+  if (!raw) return true;
+  const cleaned = normalizeWeatherReport(raw);
+  if (!cleaned) return true;
+
+  const tokens = cleaned.toUpperCase().split(' ');
+  for (const token of tokens) {
+    if (
+      token === 'RMK' ||
+      token === 'TEMPO' ||
+      token === 'BECMG' ||
+      token === 'NOSIG'
+    ) {
+      break;
+    }
+    if (token === 'NIL') return true;
+  }
+
+  return false;
+}
+
+export function parseMetar(
+  rawMetar: string,
+  isDay: boolean,
+): ParsedMetar | null {
+  if (isNilWeatherReport(rawMetar)) return null;
+
+  const cleaned = normalizeWeatherReport(rawMetar);
   const tokens = cleaned.split(' ');
 
   let windDirection: number | null = null;
@@ -403,6 +438,21 @@ export function parseMetar(rawMetar: string, isDay: boolean): ParsedMetar {
       continue;
     }
   }
+
+  const hasObservation =
+    windSpeedMps !== null ||
+    windDirection !== null ||
+    isVariableWind ||
+    isCalmWind ||
+    visibilityMeters !== null ||
+    cavok ||
+    hasNoSignificantCloud ||
+    clouds.length > 0 ||
+    weatherPhenomena.length > 0 ||
+    temperatureC !== null ||
+    qnhHpa !== null;
+
+  if (!hasObservation) return null;
 
   const ceilingLayer = clouds.find(
     (c) =>
