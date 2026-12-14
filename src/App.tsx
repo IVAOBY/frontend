@@ -19,7 +19,6 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 
-import { AirportPage } from './components/AirportPage/AirportPage';
 import { Centered } from './components/Layout';
 import { Loader } from './components/Loader';
 import ScrollToTop from './utils/ScrollToTop';
@@ -45,6 +44,11 @@ const MainPage = lazy(() =>
 const AirportsPage = lazy(() =>
   import('./components/AirportPage/AirportsPage').then((module) => ({
     default: module.AirportsPage,
+  })),
+);
+const AirportPage = lazy(() =>
+  import('./components/AirportPage/AirportPage').then((module) => ({
+    default: module.AirportPage,
   })),
 );
 const AboutUs = lazy(() =>
