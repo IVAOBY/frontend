@@ -180,12 +180,12 @@ export function AirportPage() {
 
   useEffect(() => {
     if (shouldTryNextStation) {
-      setStationCursor((prev) => ({
+      setStationCursor({
         icao,
-        index: (prev.icao === icao ? prev.index : 0) + 1,
-      }));
+        index: stationIndex + 1,
+      });
     }
-  }, [shouldTryNextStation, icao]);
+  }, [shouldTryNextStation, icao, stationIndex]);
 
   const isLoadingNearest =
     needsNearestWeather &&
