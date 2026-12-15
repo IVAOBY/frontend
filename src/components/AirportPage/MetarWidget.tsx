@@ -194,7 +194,7 @@ export function MetarWidget({
       : null;
   const displayWindDirMag =
     windDirectionMag !== null
-      ? Math.round(windDirectionMag) % 360 || 360
+      ? (Math.round(windDirectionMag / 10) * 10) % 360 || 360
       : null;
   const windVariableFromMag =
     parsed && parsed.windVariableFrom !== null
@@ -247,6 +247,7 @@ export function MetarWidget({
           <span className="shrink-0 rounded-full border border-white/25 bg-white/10 px-3 py-0.5 text-xs font-semibold tracking-wide text-white">
             {t('airports.current.weather.suggestedRwy', {
               runways: activeRunwayList.join(' / '),
+              interpolation: { escapeValue: false },
             })}
           </span>
         )}
